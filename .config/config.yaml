@@ -1,0 +1,252 @@
+# Site identity and repository links.
+site:
+  # Display name used in the header, browser title, and feed metadata.
+  title: cloudnative.love
+  # Default site description used for root metadata and config fallbacks.
+  description:
+    zh: 记录云原生实践、工具链与学习笔记。
+    en: Notes on cloud native practices, tooling, and learning.
+  # Public deployment URL used for canonical URLs, sitemap, and Open Graph.
+  # NEXT_PUBLIC_SITE_URL overrides this value at build time.
+  url: https://cloudnative.love
+  # Browser tab icon. Use a path from public/ or an absolute URL.
+  favicon: /icon.svg
+  # Icon shown next to the title. Use false to hide it; omit to use the built-in animated mark.
+  titleIcon: /icon.svg
+  github:
+    url: https://github.com/SJFCS/cloudnative.love
+    branch: main
+  # Repositories used for "Open in GitHub", "Edit on GitHub", and commit links.
+  # Omit repo/branch to inherit site.github. repoPath defaults to content/docs or content/blog;
+  # set repoPath: "" when content is at the repository root.
+  # Full example:
+  # contentSources:
+  #   docs:
+  #     repo: https://github.com/your-org/docs-repo
+  #     branch: main
+  #     repoPath: "" # docs in repo root: ""; in docs/: docs; in content/docs/: content/docs
+  #   blog:
+  #     repo: https://github.com/SJFCS/cloudnative.love
+  #     branch: main
+  #     repoPath: content/blog
+  contentSources:
+    docs:
+      repoPath: content/docs
+    blog:
+      repoPath: content/blog
+  # Active official theme. Change it from the dev theme panel and click save.
+  theme: ocean
+  # Default color mode for visitors without a saved choice: light | dark | system.
+  defaultTheme: dark
+  # Title gradient preset. Use false to follow the active site theme.
+  brandTheme: classic
+  # Additional links shown in the header "more" menu.
+  moreMenu:
+    # Inherited by every link unless the link or its nearest parent overrides it.
+    prefetch: false
+    links:
+      - label: { zh: 博客订阅, en: Blog Subscribe }
+        icon: lucide:rss
+        # always: always lives in "more";
+        # mobile: navbar on desktop, "more" on mobile;
+        # auto: stays in the navbar while there is room, otherwise moves to "more".
+        collapse: always
+        children:
+          - label: { zh: RSS 订阅, en: RSS Feed }
+            href: { zh: /blog/rss.xml, en: /en/blog/rss.xml }
+          - label: { zh: Atom 订阅, en: Atom Feed }
+            href: { zh: /blog/atom.xml, en: /en/blog/atom.xml }
+      # More examples:
+      # - label: { zh: 关于, en: About }
+      #   href: /about/
+      #   icon: lucide:info
+      #   collapse: auto
+      #   children:
+      #     - label: { zh: 团队, en: Team }
+      #       href: { zh: /about/team/, en: /en/about/team/ }
+      #       prefetch: true
+      # - label: GitHub
+      #   href: https://github.com/SJFCS/cloudnative.love
+      #   icon: simple-icons:github
+      #   collapse: always
+      #   # http(s), mailto, tel, and // links are detected automatically.
+      # Footer metadata for documentation pages and blog posts.
+  pageFooter:
+    # Show the GitHub edit link, last updated date, and commit hash.
+    gitInfo: true
+
+  # Visibility switches for pages whose frontmatter declares `encrypted`.
+  # These only change UI; readers still need a matching #key= link to decrypt the body.
+  encryptedPages:
+    # Open the unlock dialog automatically when the page is locked.
+    # Disabled by default; readers can still click the unlock button in the locked placeholder.
+    autoOpenDialog: false
+    # Show Edit on GitHub, last updated date, and commit hash below the page.
+    # Also requires site.pageFooter.gitInfo: true.
+    gitInfo: true
+    # Show Giscus comments when Giscus is enabled for the page's section.
+    comments: true
+
+  # Global encryption switch for docs, blog, and the resume.
+  # Set to false to build `encrypted:` docs/blog as plain content without a keyring.
+  encryption:
+    enabled: true
+
+  # Encrypted resume page and PDF generation.
+  # Requires encryption.enabled: true; set both encryption and resume to false to disable encryption.
+  resume:
+    enabled: true
+
+  # Giscus comments. Fill repoId and categoryId from https://giscus.app.
+  giscus:
+    # Set to false to hide comments everywhere.
+    enabled: true
+    # Where comments appear: blog | docs | all.
+    pages: all
+    # GitHub repository that hosts Discussions.
+    repo: SJFCS/cloudnative.love
+    repoId: "R_kgDOIG1UNg"
+    # Discussion category.
+    category: Announcements
+    categoryId: "DIC_kwDOIG1UNs4CRyF9"
+    # Discussion mapping: pathname | url | title | og:title | specific | number.
+    # "specific" uses the locale-independent content slug as data-term, so all
+    # translations of the same page share one discussion thread.
+    mapping: specific
+    # Only applies to title and og:title mappings. It has no effect with
+    # "specific", which always matches the exact data-term.
+    strict: false
+    # Show GitHub reactions (thumbs up, heart, etc.) below the comments.
+    reactionsEnabled: true
+    # Send discussion metadata (comment and reaction counts) to the page via
+    # postMessage. Leave disabled unless the page consumes those messages.
+    emitMetadata: false
+    # Input box position: top | bottom.
+    inputPosition: top
+    # Theme and language follow the site theme and page locale automatically.
+    # lazy | eager.
+    loading: lazy
+
+# Homepage hero. Every text field accepts either one string or { zh, en }.
+home:
+  # SEO metadata for the homepage. Accepts one string or { zh, en }.
+  # Falls back to the hero title/description and site.title/site.description when omitted.
+  seo:
+    title:
+      zh: 云原生实践：文档、博客、排错笔记与工具链
+      en: Cloud native, with love
+    description:
+      zh: 本站记录云原生相关笔记与实践，涵盖文档整理、博客文章、排错记录及工具链使用心得，将日常工作中遇到的问题与解决过程系统整理下来，便于回顾复盘与经验分享，持续积累沉淀。
+      en: Cloud native notes that are practical, reproducible, and written to be understood. Explore the docs, field notes, and open-source workbench.
+  hero:
+    eyebrow:
+      zh: Cloud Native · Notes & Practice
+      en: Cloud Native · Notes & Practice
+    # Lines after the first use the site gradient.
+    title:
+      zh: |-
+        Build in the cloud.
+        Ship with love.
+      en: |-
+        Build in the cloud.
+        Ship with love.
+    description:
+      zh: 记录云原生相关的学习笔记和实践，包括文档整理、排错过程和工具链使用心得。
+      en: Cloud native notes that are practical, reproducible, and written to be
+        understood. Explore the docs, field notes, and open-source workbench.
+    # Array order is the display order. Set active: false to hide an action.
+    # Icons: full Iconify IDs such as lucide:book-open-text or simple-icons:github.
+    # Variants: primary | secondary | github.
+    actions:
+      - label: { zh: 阅读文档, en: Read the docs }
+        href: { zh: /docs, en: /en/docs }
+        icon: lucide:book-open-text
+        variant: primary
+      - label: { zh: 浏览博客, en: Browse the blog }
+        href: { zh: /blog, en: /en/blog }
+        icon: lucide:newspaper
+        variant: secondary
+        arrow: false
+      - label: GitHub
+        href: https://github.com/SJFCS/cloudnative.love
+        icon: simple-icons:github
+        variant: github
+    tags:
+      - { zh: Open source, en: Open source }
+      - { zh: Practical notes, en: Practical notes }
+      - { zh: Built in public, en: Built in public }
+    # Terminal recording shown in the hero. Use a public/ path or absolute URL.
+    terminal:
+      cast: /home.cast
+    footer:
+      left: CN / LOVE
+      right: Ideas → Systems → Notes
+  notes:
+    # Number of latest posts shown on the homepage (1–9).
+    limit: 3
+
+# Global component defaults.
+components:
+  # Fenced code blocks.
+  codeBlock:
+    # Show line numbers by default. Override per block with lineNumbers or lineNumbers=false.
+    lineNumbers: false
+    # Show the language icon and name when a code block has no title.
+    showLanguage: true
+    # Hide code block headers globally.
+    noHeader: false
+
+  # File Explorer.
+  fileExplorer:
+    # Show the file tree by default. Override per group with sidebarOpen=true/false.
+    sidebarOpen: true
+
+  # Terminal recordings (`::terminal` and AsciinemaPlayer).
+  terminal:
+    # Start playing when the recording enters the viewport.
+    autoPlay: false
+    # Start the command list collapsed. Override per recording with collapsed=false.
+    collapsed: false
+    # false: play once; true or a number of seconds: replay after finishing.
+    loop: false
+    # Maximum visible command rows before the list scrolls. Override with maxLines=<n>.
+    maxLines: 6
+    # Player fit: width | height | both | none, or false to disable. Override with fit=height.
+    fit: width
+    # auto follows the site card colors. Or use an asciinema-player theme name/URL.
+    # Override per recording with theme=monokai.
+    theme: auto
+    # Terminal font size: small | medium | big, a number (px), or a CSS size.
+    # Only applies when fit is none or false; otherwise the player scales to fit.
+    # terminalFontSize: medium
+    # terminalFontSize: 16       # 16px
+    # terminalFontSize: 1.2rem
+    # terminalFontSize: big
+    # Smooth scrolling. Change it from the dev panel and click save.
+smoothScroll:
+  # Only one mode is active: off | lerp | duration
+  mode: lerp
+  # lerp: interpolation range 0.01–1; duration: time in seconds, 0.1–5
+  value: 0.12
+
+# Blog article navigation.
+blog:
+  # Blog presentation: flat | cards.
+  defaultLayout: flat
+  # Show cover images on blog list and tag cards.
+  showImages: false
+  # SEO metadata for the blog list page. Accepts one string or { zh, en }.
+  seo:
+    title:
+      zh: 博客
+      en: Blog
+    description:
+      zh: 记录云原生实践、工具链与学习笔记。
+      en: Notes on cloud native practices, tooling, and learning.
+  articleNav:
+    # right: share the right sidebar with the TOC; left: standalone article rail; none: hide it.
+    placement: right
+    # Default tab when both the TOC and article navigation are available: toc | articles.
+    defaultTab: toc
+    # Number of related posts shown above the timeline (0–6).
+    relatedLimit: 3

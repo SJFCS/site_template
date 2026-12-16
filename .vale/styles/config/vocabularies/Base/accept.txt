@@ -1,0 +1,30 @@
+# Repository-specific tooling and product names.
+czg
+gitmoji
+prek
+Taplo
+zhfmt
+kubeconform
+Prek
+Containerlab
+Fumadocs
+Shiki
+OOMKilled
+sidebar_position
+asciicast
+Giscus
+Turbopack
+px
+Kaiti
+Heiti
+watcher
+Yuanti
+
+# Geometry and graphics terminology.
+(?i)voronoi
+
+# Iconify identifiers must keep their exact lowercase icon-set and icon names.
+(?i)[a-z0-9._-]+:[a-z0-9._-]+
+
+# Domain literals.
+\[giscus\.app\]

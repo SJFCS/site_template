@@ -1,0 +1,154 @@
+---
+title: "Deploy an encrypted blog to Cloudflare Pages: a complete GitHub Actions tutorial"
+description: "Configure a persistent keyring, GitHub Secrets, Chrome builds, and Cloudflare Pages Direct Upload to deploy this site's encrypted blog and encrypted resume PDFs."
+date: 2026-12-16
+pin: 1
+tags:
+  - Deployment
+  - Cloudflare Pages
+  - GitHub Actions
+  - Encryption
+  - Static Site
+---
+
+> This article is only for setups that need build-time encryption and encrypted resume PDFs. If your site does not need encrypted pages or the resume, use Cloudflare Pages Git integration directly.
+
+The site publishes plain static files, but a full build is more than running `next build`: encrypted content needs to read the keyring at build time and generate static ciphertext, and the encrypted resume additionally needs headless Chrome to print the unlocked page as PDFs. That is why the project uses GitHub Actions to build and Cloudflare Pages to host.
+
+## Choose the right deployment path
+
+| Site capability                                      | Recommended build                 | Needs keyring                             | Needs Chrome |
+| ---------------------------------------------------- | --------------------------------- | ----------------------------------------- | ------------ |
+| Current site: encrypted docs + encrypted resume PDFs | GitHub Actions → Cloudflare Pages | GitHub Actions Secret                     | Yes          |
+| Encrypted pages, but no PDFs                         | Cloudflare Pages Git integration  | Encrypted Secret in the build environment | No           |
+| No encryption and no resume                          | Cloudflare Pages Git integration  | No                                        | No           |
+
+Using encryption does not itself require GitHub Actions. Two requirements make this project need a special build environment:
+
+1. Encrypted content must use a persistent keyring rather than generating new keys on every build.
+2. Encrypted resume PDFs require Chrome/Chromium on the build machine.
+
+Cloudflare Pages can build an ordinary static site directly and can also store encrypted variables in the build environment, but its build image is not guaranteed to include Chrome. GitHub Actions can reliably install Chrome and inject the keyring through a Secret, so the full site is built on GitHub Actions and handed to Cloudflare Pages via Direct Upload.
+
+## Understand the build commands
+
+`package.json` splits the build into two steps:
+
+| Command           | What it does                                                    | Typical use                                |
+| ----------------- | --------------------------------------------------------------- | ------------------------------------------ |
+| `pnpm build:site` | Prepare content, run the Next.js static export, write `out/`    | Direct builds on Cloudflare, or no PDFs    |
+| `pnpm sealed:pdf` | Regenerate three encrypted resume PDFs from the existing `out/` | Regenerate PDFs separately                 |
+| `pnpm build`      | Run `build:site`, then `sealed:pdf`                             | Production build for the current full site |
+
+If you do not want search engines to index the site, use `pnpm build:noindex` instead (equivalent to `NEXT_PUBLIC_NOINDEX=true pnpm build`); when using GitHub Actions, update the build command in the workflow accordingly.
+
+## Step 1: Prepare a persistent keyring
+
+Local development has usually already generated `.sealed/keys.json`. It stores the 32-byte random key for each `encrypted.id` and is a long-lived credential, so do not regenerate it for every deployment.
+
+First confirm the file exists with the right permissions:
+
+```sh
+ls -l .sealed/keys.json
+chmod 600 .sealed/keys.json
+```
+
+Back up the keyring securely, for example in a password manager or a controlled secret management service. If it is lost, the existing ciphertext remains in the static files, but future builds can no longer encrypt with the original key; you will have to generate new keys and distribute new share links.
+
+## Step 2: Configure GitHub Secrets and Variables
+
+You can create a repository from the [site_template](https://github.com/SJFCS/site_template) template, then open the repository's `Settings → Secrets and variables → Actions`.
+
+### Required Secrets and Variables
+
+| Name                       | Type     | Value                                               |
+| -------------------------- | -------- | --------------------------------------------------- |
+| `SEALED_PAGES_KEYRING_B64` | Secret   | Base64 encoding of the complete `.sealed/keys.json` |
+| `CLOUDFLARE_API_TOKEN`     | Secret   | A Cloudflare API token allowed to edit Pages        |
+| `CLOUDFLARE_ACCOUNT_ID`    | Secret   | Cloudflare account ID                               |
+| `CLOUDFLARE_PAGES_PROJECT` | Variable | Cloudflare Pages project name                       |
+
+`CLOUDFLARE_PAGES_PROJECT` is not a secret, so store it as a Repository Variable. If it is not set, the workflow defaults to `my_site`; override it only when your project name differs.
+
+On macOS, you can encode the keyring to base64 and put it directly on the clipboard, keeping the key out of terminal history:
+
+```sh
+base64 < .sealed/keys.json | tr -d '\n' | pbcopy
+```
+
+Then create the GitHub Secret `SEALED_PAGES_KEYRING_B64` and paste the clipboard contents. `tr -d '\n'` removes the line wrapping that base64 inserts by default; the workflow restores the file with `base64 -d`, and keeping line breaks can cause decoding to fail or produce incorrect content.
+
+### Create a Cloudflare API token
+
+In the Cloudflare Dashboard, go to `My Profile → API Tokens → Create Token` and create a custom token:
+
+- Permission: `Account → Cloudflare Pages → Edit`.
+- If you need to purge cache after deployments, also add cache purge permission (for example `Zone → Cache Purge → Purge`).
+- Account resources: the Cloudflare account that owns this site.
+- Do not use a global API Key.
+
+You can find the Account ID on the Workers & Pages page in the Cloudflare Dashboard or in the account URL; do not confuse it with the Zone ID.
+
+## Step 3: Create the Cloudflare Pages project
+
+In the Cloudflare Dashboard, go to `Workers & Pages` and create a **Direct Upload** Pages project. Its name must match `CLOUDFLARE_PAGES_PROJECT` exactly; the default is `my_site`.
+
+Do not also connect this repository to Cloudflare Pages Git builds. If the same project is built by both Cloudflare Git builds and GitHub Actions, the two sides may use different keys or build commands, leading to duplicate deployments and broken links.
+
+To bind a custom domain, add the domain under `Custom domains` in the Pages project and configure DNS. If you use a different domain, also update `site.url` in `.config/config.yaml` (or set `NEXT_PUBLIC_SITE_URL` to override it); otherwise canonical URLs, the sitemap, RSS, and Open Graph URLs will still point to the old domain.
+
+## Step 4: How the automatic deployment works
+
+The overall flow is:
+
+```text
+fork the template → write content → GitHub Actions build
+  (install Chrome, restore the keyring, run pnpm build, generate encrypted content and PDFs)
+→ upload out/ → Cloudflare Pages
+```
+
+For routine updates to articles or styles, just push to the repository. As long as the keyring stays the same, existing `#key=` share links can still unlock the new revision; a normal rebuild does not change the key.
+
+### Rotate a key intentionally
+
+If you suspect a link or the keyring has leaked, regenerate the key for the affected page:
+
+```sh
+pnpm sealed:key -- --page encrypted-blog-demo --keyring .sealed/keys.json --replace
+```
+
+After rotating:
+
+1. Rebuild the site.
+2. Generate new share links with `pnpm sealed:link`.
+3. Re-encode the new `.sealed/keys.json` and update the GitHub Secret `SEALED_PAGES_KEYRING_B64`.
+4. Push again or trigger a deployment manually.
+5. Send only the new links to the intended recipients.
+
+For example, output a new share link for a specific page:
+
+```sh
+pnpm sealed:link -- \
+  --page encrypted-blog-demo \
+  --url https://cloudnative.love \
+  --keyring .sealed/keys.json
+```
+
+Old links can no longer decrypt the new build, but plaintext that has already leaked or been captured in screenshots cannot be recalled by rotating the key.
+
+## Manual deployment
+
+To deploy directly from your machine, finish the build first and then upload `out/` to Cloudflare Pages:
+
+```sh
+pnpm build
+pnpm exec wrangler pages deploy out \
+  --project-name <your project name> \
+  --branch main
+```
+
+## Keep reading
+
+- [Complete guide to encrypted static pages](../docs/guide/encrypted-pages.mdx)
+- [How static blog encryption works](./static-encryption-principles.en.mdx)
+- [Open the encrypted blog demo](./encrypted-blog-demo.en.mdx)

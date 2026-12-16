@@ -1,0 +1,154 @@
+---
+title: "把加密博客部署到 Cloudflare Pages：GitHub Actions 完整教程"
+description: 从持久化 keyring、GitHub Secrets、Chrome 构建到 Cloudflare Pages Direct Upload，逐步配置本站的加密博客和加密简历 PDF 部署流程。
+date: 2026-12-16
+pin: 1
+tags:
+  - Deployment
+  - Cloudflare Pages
+  - GitHub Actions
+  - Encryption
+  - Static Site
+---
+
+> 本文只面向需要「构建期加密 + 加密简历 PDF」的场景。如果你的站点不需要加密页面和简历功能，直接使用 Cloudflare Pages 的 Git 集成即可。
+
+站点最终发布的是纯静态文件，但完整构建并不只是执行一次 `next build`：加密正文需要在构建时读取 keyring 并生成静态密文，加密简历还需要无头 Chrome 把解锁后的页面打印成 PDF。因此当前项目采用「GitHub Actions 构建、Cloudflare Pages 托管」的方案。
+
+## 先选对部署方式
+
+| 站点能力                          | 推荐构建方式                      | 需要 keyring            | 需要 Chrome |
+| --------------------------------- | --------------------------------- | ----------------------- | ----------- |
+| 当前站点：加密文档 + 加密简历 PDF | GitHub Actions → Cloudflare Pages | GitHub Actions Secret   | 是          |
+| 有加密页面，但不生成 PDF          | Cloudflare Pages Git 集成         | 构建环境中的加密 Secret | 否          |
+| 不使用加密，也不使用简历          | Cloudflare Pages Git 集成         | 否                      | 否          |
+
+“使用加密”本身并不会强制要求 GitHub Actions。真正让当前项目需要特殊构建环境的是两个条件：
+
+1. 加密内容必须使用持久 keyring，不能每次构建都生成新密钥。
+2. 加密简历 PDF 需要在构建机上运行 Chrome/Chromium。
+
+Cloudflare Pages 可以直接构建普通静态站点，也支持在构建环境中配置加密变量；但它的构建镜像不保证自带 Chrome。GitHub Actions 能稳定安装 Chrome，又可以通过 Secret 注入 keyring，所以完整站点选择在 GitHub Actions 构建，再通过 Direct Upload 把结果交给 Cloudflare Pages。
+
+## 理解构建命令
+
+`package.json` 把构建拆成了两步：
+
+| 命令              | 作用                                           | 典型使用场景                      |
+| ----------------- | ---------------------------------------------- | --------------------------------- |
+| `pnpm build:site` | 准备内容，执行 Next.js 静态导出，输出 `out/`   | Cloudflare 直接构建，或不需要 PDF |
+| `pnpm sealed:pdf` | 基于已经生成的 `out/` 重新生成三份加密简历 PDF | 单独重新生成 PDF                  |
+| `pnpm build`      | 依次执行 `build:site` 和 `sealed:pdf`          | 当前完整站点的生产构建            |
+
+如果不想让搜索引擎收录站点，可以把构建命令换成 `pnpm build:noindex`（等价于 `NEXT_PUBLIC_NOINDEX=true pnpm build`）；使用 GitHub Actions 时，同步修改工作流里的构建命令即可。
+
+## 第一步：准备持久 keyring
+
+本地开发通常已经生成了 `.sealed/keys.json`。它保存每个 `encrypted.id` 对应的 32 字节随机密钥，是长期凭证，不应每次部署重新生成。
+
+先确认文件存在并且权限正确：
+
+```sh
+ls -l .sealed/keys.json
+chmod 600 .sealed/keys.json
+```
+
+keyring 需要安全备份，例如放在密码管理器或受控的密钥管理服务中。如果不慎丢失，现有密文仍在静态文件里，但后续构建无法再用原密钥重新加密，只能重新生成密钥并分发新的分享链接。
+
+## 第二步：配置 GitHub Secrets 和 Variables
+
+可以直接使用 [site_template](https://github.com/SJFCS/site_template) 模板创建仓库，然后打开仓库的 `Settings → Secrets and variables → Actions`。
+
+### 必填 Secrets 和 Variables
+
+| 名称                       | 类型     | 内容                                       |
+| -------------------------- | -------- | ------------------------------------------ |
+| `SEALED_PAGES_KEYRING_B64` | Secret   | `.sealed/keys.json` 完整内容的 base64 编码 |
+| `CLOUDFLARE_API_TOKEN`     | Secret   | 有 Cloudflare Pages 编辑权限的 API Token   |
+| `CLOUDFLARE_ACCOUNT_ID`    | Secret   | Cloudflare 账户 ID                         |
+| `CLOUDFLARE_PAGES_PROJECT` | Variable | Cloudflare Pages 项目名                    |
+
+`CLOUDFLARE_PAGES_PROJECT` 不是密钥，放在 Repository Variable 即可。未设置时工作流默认使用 `my_site`，只有项目名不一致时才需要覆盖。
+
+在 macOS 上可以直接生成 keyring 的 base64 并放进剪贴板，避免密钥出现在终端记录里：
+
+```sh
+base64 < .sealed/keys.json | tr -d '\n' | pbcopy
+```
+
+然后在 GitHub 新增 Secret `SEALED_PAGES_KEYRING_B64`，粘贴剪贴板内容。`tr -d '\n'` 会去掉 base64 默认插入的换行；工作流用 `base64 -d` 恢复文件，保留换行可能导致解码失败或得到错误内容。
+
+### 创建 Cloudflare API Token
+
+在 Cloudflare Dashboard 进入 `My Profile → API Tokens → Create Token`，创建自定义 Token：
+
+- 权限选择 `Account → Cloudflare Pages → Edit`。
+- 如果部署后需要清理缓存，再补充缓存清理权限（如 `Zone → Cache Purge → Purge`）。
+- 账户资源选择本站所属的 Cloudflare 账户。
+- 不要使用拥有全局权限的 API Key。
+
+Account ID 可以在 Cloudflare Dashboard 的 Workers & Pages 页面或账户 URL 中找到，注意不要和 Zone ID 混淆。
+
+## 第三步：创建 Cloudflare Pages 项目
+
+进入 Cloudflare Dashboard 的 `Workers & Pages`，创建一个 **Direct Upload** 类型的 Pages 项目。项目名必须与 `CLOUDFLARE_PAGES_PROJECT` 完全一致，默认是 `my_site`。
+
+不要同时把这个仓库接入 Cloudflare Pages 的 Git 自动构建。如果同一个项目同时由 Cloudflare Git 构建和 GitHub Actions 部署，两边可能使用不同密钥或不同构建命令，导致重复部署和链接失效。
+
+绑定自定义域名时，在 Pages 项目的 `Custom domains` 中添加域名并配置 DNS。如果使用其他域名，还要同步修改 `.config/config.yaml` 中的 `site.url`（或设置 `NEXT_PUBLIC_SITE_URL` 覆盖它），否则 canonical、sitemap、RSS 和 Open Graph 地址仍会指向旧域名。
+
+## 第四步：理解自动部署工作流
+
+整体流程可以概括为：
+
+```text
+fork 模板 → 编写文档 → GitHub Actions 构建
+  （安装 Chrome、恢复 keyring、执行 pnpm build、生成加密内容与 PDF）
+→ 上传 out/ → Cloudflare Pages
+```
+
+平时更新文章或样式，直接推送到仓库即可。只要 keyring 不变，旧的 `#key=` 分享链接仍然可以解锁新版本；普通重建不会改变密钥。
+
+### 主动轮换密钥
+
+如果怀疑链接或 keyring 泄露，需要重新生成对应页面的密钥：
+
+```sh
+pnpm sealed:key -- --page encrypted-blog-demo --keyring .sealed/keys.json --replace
+```
+
+轮换后需要：
+
+1. 重新构建站点。
+2. 使用 `pnpm sealed:link` 生成新的分享链接。
+3. 把新的 `.sealed/keys.json` 重新编码并更新 GitHub Secret `SEALED_PAGES_KEYRING_B64`。
+4. 重新推送或手动触发部署。
+5. 只把新链接发给需要的人。
+
+例如输出指定页面的新分享链接：
+
+```sh
+pnpm sealed:link -- \
+  --page encrypted-blog-demo \
+  --url https://cloudnative.love \
+  --keyring .sealed/keys.json
+```
+
+旧链接无法再解密新构建，但已经泄露或截图的明文无法通过轮换收回。
+
+## 手动发布
+
+需要本地直接发布时，先完成构建，再把 `out/` 上传到 Cloudflare Pages：
+
+```sh
+pnpm build
+pnpm exec wrangler pages deploy out \
+  --project-name <your project name> \
+  --branch main
+```
+
+## 继续阅读
+
+- [静态加密页面完整指南](../docs/guide/encrypted-pages.mdx)
+- [静态博客加密原理：AES-256-GCM 与浏览器端解密](./static-encryption-principles.mdx)
+- [打开一篇加密博客示例](./encrypted-blog-demo.mdx)

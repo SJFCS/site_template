@@ -1,0 +1,18 @@
+# syntax=docker/dockerfile:1
+
+# 字体基础镜像基于 node:22-bookworm，只额外打包本地导出的字体文件。
+# 字体来源为本地 `.github/fonts/`，该目录不提交到 Git。
+# 本地构建并推送：
+#   docker buildx build --platform linux/amd64,linux/arm64 \
+#     -f .github/Dockerfile.base \
+#     -t ghcr.io/sjfcs/site_template-fonts:latest \
+#     --push .github
+FROM node:22-bookworm
+
+ARG OCI_SOURCE=https://github.com/SJFCS/site_template
+
+LABEL org.opencontainers.image.source="${OCI_SOURCE}" \
+      org.opencontainers.image.title="site-template-fonts" \
+      org.opencontainers.image.description="Fonts for the site template build image"
+
+COPY fonts/ /usr/local/share/fonts/custom/

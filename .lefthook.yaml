@@ -1,0 +1,91 @@
+pre-commit:
+  jobs:
+    # ============================================================
+    # 1. prek 内置检查
+    # ============================================================
+    - name: prek-builtin
+      env:
+        PREK_BUILTIN_CONFIG: |
+          repos:
+            - repo: builtin
+              hooks:
+                # 文件大小限制：1 MiB
+                - id: check-added-large-files
+                  args: [--maxkb=1024]
+
+                # 可执行文件必须有 shebang
+                - id: check-executables-have-shebangs
+
+                # shebang 脚本必须具有可执行权限
+                - id: check-shebang-scripts-are-executable
+
+                # 大小写不敏感文件系统的路径冲突
+                - id: check-case-conflict
+
+                # Windows 非法文件名
+                - id: check-illegal-windows-names
+
+                # Git 合并冲突标记
+                - id: check-merge-conflict
+                  args: [--assume-in-merge]
+
+                # 符号链接检查
+                - id: check-symlinks
+                - id: destroyed-symlinks
+      run: |
+        printf '%s\n' "$PREK_BUILTIN_CONFIG" |
+          mise exec -- prek run \
+            --config /dev/stdin \
+            --hide-status passed,skipped \
+            --show-diff-on-failure \
+            --files {staged_files}
+
+    # ============================================================
+    # 2. 文件格式化与 Lint
+    # 不同文件类型并行，同一文件类型串行
+    # ============================================================
+    - name: formatters
+      group:
+        parallel: true
+        jobs:
+          # ------------------------------------------------------
+          # Markdown/MDX
+          # ------------------------------------------------------
+          - name: mdx
+            glob: "*.{md,mdx}"
+            group:
+              jobs:
+                - name: format
+                  stage_fixed: true
+                  run: mise exec -- prettier --write {staged_files}
+                - name: zhfmt
+                  stage_fixed: true
+                  run: mise exec -- zhfmt {staged_files}
+                - name: markdown-lint # 仅支持 md
+                  glob: "*.md"
+                  stage_fixed: true
+                  run: mise exec -- markdownlint-cli2 --fix {staged_files}
+                - name: markdown-vale
+                  run: mise exec -- vale --no-global {staged_files}
+                - name: markdown-linkcheck
+                  interactive: true
+                  run: mise exec -- lychee --config .lychee.toml --suggest {staged_files}
+
+    # ============================================================
+    # 3. 最终暂存区安全扫描
+    # ============================================================
+    - name: gitleaks
+      run: mise exec -- gitleaks git --pre-commit --staged --verbose --redact
+
+prepare-commit-msg:
+  commands:
+    czg:
+      interactive: true
+      run: |
+        # git commit -m/-F 跳过 czg
+        [ "{2}" = "message" ] || czg --hook
+
+commit-msg:
+  commands:
+    commitlint:
+      run: mise exec -- commitlint --edit "{1}"

@@ -1,0 +1,120 @@
+[tools]
+
+  # ============================================================
+  # runtime
+  # ============================================================
+  node = "latest"
+  "aqua:mutagen-io/mutagen" = "latest"
+
+  # ============================================================
+  # tools
+  # ============================================================
+  # Git Hooks/Security/Commit/Release/
+  "aqua:evilmartians/lefthook" = "latest"
+  "aqua:j178/prek"             = "latest"
+  "aqua:gitleaks/gitleaks"     = "latest"
+  "aqua:cli/cli"               = "latest"
+  "aqua:orhun/git-cliff"       = "latest"
+  "npm:czg"                    = "latest"
+  "npm:@commitlint/cli"        = "latest"
+
+  # Markdown
+  "npm:prettier"            = "latest"
+  "npm:markdownlint-cli2"   = "latest"
+  "aqua:vale-cli/vale"      = "latest"
+  "github:lxl66566/zhfmt"   = "latest"
+  "aqua:lycheeverse/lychee" = "latest"
+
+# ============================================================
+# Local environment
+# ============================================================
+[env]
+  # Load local-only variables for mise preview and other tasks (gitignored).
+  _.file = ".env"
+
+# mise run setup
+[tasks.setup]
+  description = "Initialize development environment"
+  run = [
+    "mise install",
+    "mise exec -- vale sync",
+    "lefthook install",
+    "git config --local core.editor cat", # 跳过编辑器，只针对当前 Git 仓库生效 
+  ]
+
+# ============================================================
+# Local preview
+# ============================================================
+[tasks.preview]
+  description = "Clone site source into .src, sync template with Mutagen, and run preview or build"
+  quiet = true
+  raw = true
+  run = "node .github/scripts/local-site.js"
+
+# ============================================================
+# Encryption
+# ============================================================
+[tasks.keygen]
+  description = "Run the encryption key generator"
+  quiet = true
+  raw = true
+  run = "node .github/scripts/keygen.js"
+
+# ============================================================
+# Format
+# ============================================================
+[tasks.format]
+  description = "Format project files"
+  run = [
+    { tasks = [
+      "format:mdx",
+      "format:markdown",
+    ] },
+  ]
+
+# MDX
+[tasks."format:mdx"]
+  description = "Format MDX"
+  run = [
+    "git ls-files -z --cached --others --exclude-standard -- '*.mdx' | xargs -0 -n 50 prettier --write",
+    "git ls-files -z --cached --others --exclude-standard -- '*.mdx' | xargs -0 -n 50 zhfmt",
+  ]
+
+# Markdown：同一文件类型串行
+[tasks."format:markdown"]
+  description = "Format Markdown"
+  run = [
+    "git ls-files -z --cached --others --exclude-standard -- '*.md' | xargs -0 -n 50 prettier --write",
+    "git ls-files -z --cached --others --exclude-standard -- '*.md' | xargs -0 -n 50 zhfmt",
+    "git ls-files -z --cached --others --exclude-standard -- '*.md' | xargs -0 -n 50 markdownlint-cli2 --fix",
+  ]
+
+# ============================================================
+# Lint / Check
+# ============================================================
+[tasks.lint]
+  description = "Lint and check project files"
+  run = [
+    { tasks = [
+      "lint:mdx",
+      "lint:markdown",
+    ] },
+  ]
+
+# MDX
+[tasks."lint:mdx"]
+  description = "Lint MDX"
+  run = [
+    "git ls-files -z --cached --others --exclude-standard -- '*.mdx' | xargs -0 -n 50 markdownlint-cli2",
+    "git ls-files -z --cached --others --exclude-standard -- '*.mdx' | xargs -0 -n 50 vale --no-global",
+    "git ls-files -z --cached --others --exclude-standard -- '*.mdx' | xargs -0 -n 50 lychee --config .lychee.toml --suggest",
+  ]
+
+# Markdown
+[tasks."lint:markdown"]
+  description = "Lint Markdown"
+  run = [
+    "git ls-files -z --cached --others --exclude-standard -- '*.md' | xargs -0 -n 50 markdownlint-cli2",
+    "git ls-files -z --cached --others --exclude-standard -- '*.md' | xargs -0 -n 50 vale --no-global",
+    "git ls-files -z --cached --others --exclude-standard -- '*.md' | xargs -0 -n 50 lychee --config .lychee.toml --suggest",
+  ]
