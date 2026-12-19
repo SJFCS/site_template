@@ -14,20 +14,29 @@ mise run setup
 
 ### 2. Create a Cloudflare Pages Project
 
-The default project name is `my_site`, and it can be overridden with the `CLOUDFLARE_PAGES_PROJECT` Repository Variable. Sign in to the target Cloudflare account and create a Direct Upload project:
+The default project name is `my_site`, and it can be overridden with the `CLOUDFLARE_PAGES_PROJECT` variable. Sign in to the target Cloudflare account and create a Direct Upload project:
 
 ```bash
 wrangler login
 wrangler pages project create "my_site" --production-branch main
 ```
 
-You can also create the project under `Workers & Pages` in the Cloudflare Dashboard. The project name must match `CLOUDFLARE_PAGES_PROJECT`; if `my_site` does not satisfy Cloudflare's project naming rules, use a valid name such as `my-site` and override the variable accordingly. Do not connect Git auto-deploy to the same Pages project, otherwise it will publish alongside GitHub Actions.
+You can also create the project under `Workers & Pages` in the Cloudflare Dashboard. The project name must match `CLOUDFLARE_PAGES_PROJECT`; if `my_site` does not satisfy Cloudflare's project naming rules, use a valid name such as `my-site` and override the variable accordingly. `CLOUDFLARE_PAGES_PROJECT` must be the Cloudflare Pages project name itself, not a custom domain attached to it. Do not connect Git auto-deploy to the same Pages project, otherwise it will publish alongside GitHub Actions.
 
-### 3. Configure GitHub Variables and Secrets
+### 3. Configure GitHub Environment (`prod`) Variables and Secrets
 
-Open `Settings → Secrets and variables → Actions` in the repository and configure Repository Variables and Repository Secrets. GitHub Actions does not read the local `.env` file.
+Open `Settings → Environments → prod` in the repository and configure Environment Variables and Environment Secrets. The `deploy` job in `.github/workflows/deploy-cloudflare-pages.yml` specifies this environment with `environment: prod`, so CI reads variables and secrets from `prod` first and falls back to repository-level settings under `Settings → Secrets and variables → Actions` when they are not defined there. GitHub Actions does not read the local `.env` file.
 
-#### Repository Variables
+#### Environment Secrets (`prod`)
+
+| Name                       | Default | Required | Description                                                                                              |
+| -------------------------- | ------- | -------- | -------------------------------------------------------------------------------------------------------- |
+| `SEALED_PAGES_KEYRING_B64` | None    | Yes      | Complete single-line base64 representation of `keys.json`; obtain it with `mise keygen -- --base64`.     |
+| `CLOUDFLARE_API_TOKEN`     | None    | Yes      | API Token for the target Cloudflare account.                                                             |
+| `CLOUDFLARE_ACCOUNT_ID`    | None    | Yes      | Target Cloudflare account ID.                                                                            |
+| `SOURCE_REPO_TOKEN`        | None    | No       | Required only for private site source repositories, with read access; `GITHUB_TOKEN` is used when unset. |
+
+#### Environment Variables (`prod`)
 
 | Name                       | Default                  | Required | Description                                                                                |
 | -------------------------- | ------------------------ | -------- | ------------------------------------------------------------------------------------------ |
@@ -39,17 +48,6 @@ Open `Settings → Secrets and variables → Actions` in the repository and conf
 | `NEXT_PUBLIC_NOINDEX`      | `false`                  | No       | Set to `true` to disallow search engine indexing.                                          |
 | `NEXT_TELEMETRY_DISABLED`  | `1`                      | No       | `1` disables Next.js telemetry; `0` enables it.                                            |
 | `CF_SEND_TELEMETRY`        | `false`                  | No       | `false` disables Cloudflare CLI telemetry; `true` enables it. Used only by GitHub Actions. |
-
-#### Repository Secrets
-
-| Name                       | Default | Required | Description                                                                                              |
-| -------------------------- | ------- | -------- | -------------------------------------------------------------------------------------------------------- |
-| `SEALED_PAGES_KEYRING_B64` | None    | Yes      | Complete single-line base64 representation of `keys.json`; obtain it with `mise keygen -- --base64`.     |
-| `CLOUDFLARE_API_TOKEN`     | None    | Yes      | API Token for the target Cloudflare account.                                                             |
-| `CLOUDFLARE_ACCOUNT_ID`    | None    | Yes      | Target Cloudflare account ID.                                                                            |
-| `SOURCE_REPO_TOKEN`        | None    | No       | Required only for private site source repositories, with read access; `GITHUB_TOKEN` is used when unset. |
-
-`CLOUDFLARE_PAGES_PROJECT` defaults to `my_site` when unset. The public site URL is read from `site.url` in `.config/config.yaml`. `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are required, and an empty `SEALED_PAGES_KEYRING_B64` stops the build at the `Restore keyring` step.
 
 #### Cloudflare API Token Permissions
 
@@ -121,24 +119,3 @@ mise preview -- --skip-install
 # Show command options
 mise preview -- --help
 ```
-
-### Behavior
-
-- On first run, the site source is cloned to `.src`; an existing directory is reused as-is and is never pulled automatically. Update the source with `git -C .src pull`, or delete `.src` and run the command again to reset the entire preview environment.
-- Mutagen synchronizes real files (no symlinks) through five `one-way-replica` sessions: `docs/`, `blog/`, and `assets/` sync to same-named directories under `.src/content/`; `.config/` syncs to `.src/content/` while ignoring `docs/`, `blog/`, and `assets/`; `.config/i18n.ts` syncs separately to `.src/lib/i18n.ts`.
-- Edit content in `docs/`, `blog/`, `assets/`, and `.config/` in the template repository. Dev mode watches and syncs changes continuously and terminates the sessions on exit, `Ctrl+C`, or `SIGTERM`; build mode terminates them after the initial sync completes.
-- Build output is written to `.src/out`. A build reuses `.src/.sealed/keys.json`, or copies `keys.json` generated by `mise keygen` in the template root if the preview keyring is missing; if neither exists, the build stops and asks you to generate one first. To switch keyrings, update or delete `.src/.sealed/keys.json` first.
-- `.src` is ignored by `.gitignore` and contains the source checkout, dependencies, and generated `.sealed/`, `.next/`, and `out/` directories. Deleting `.src` resets the entire preview environment.
-
-### Custom Source Repository
-
-Copy `.env.example` to `.env` to configure the source repository used by local preview:
-
-| Variable                  | Default                   | Description                                                                                                                                                                                   |
-| ------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SOURCE_REPOSITORY`       | `SJFCS/cloudnative.love`  | Site source repository; accepts `owner/repository`, a URL, or a local path.                                                                                                                   |
-| `SOURCE_REF`              | Repository default branch | Branch, tag, or commit; applies only to the initial clone.                                                                                                                                    |
-| `PREVIEW_DIR`             | `.src`                    | Preview directory, resolved relative to the template repository root. Inside the template repository only `.src` is allowed; use an absolute path outside the repository for other locations. |
-| `NEXT_PUBLIC_NOINDEX`     | `false`                   | Set to `true` to disallow search engine indexing.                                                                                                                                             |
-| `NEXT_TELEMETRY_DISABLED` | Unset                     | Set to `1` to disable Next.js telemetry. Dev mode does not set it automatically; the build script defaults to `1`.                                                                            |
-| `CHROME_PATH`             | Auto-detected             | Optional override for the Chrome/Chromium executable used to export encrypted PDFs. When unset, common installation paths and `PATH` are searched.                                            |

@@ -14,20 +14,29 @@ mise run setup
 
 ### 2. 创建 Cloudflare Pages 项目
 
-默认项目名为 `my_site`，可通过 Repository Variable `CLOUDFLARE_PAGES_PROJECT` 覆盖。先登录目标 Cloudflare 账户，再创建 Direct Upload 项目：
+默认项目名为 `my_site`，可通过 `CLOUDFLARE_PAGES_PROJECT` 变量覆盖。先登录目标 Cloudflare 账户，再创建 Direct Upload 项目：
 
 ```bash
 wrangler login
 wrangler pages project create "my_site" --production-branch main
 ```
 
-也可以在 Cloudflare Dashboard 的 `Workers & Pages` 中创建。项目名需与 `CLOUDFLARE_PAGES_PROJECT` 保持一致；如果 `my_site` 不符合 Cloudflare 项目命名规则，可改用 `my-site` 等名称并同步覆盖该变量。不要为同一个 Pages 项目连接 Git 自动部署，否则会与 GitHub Actions 重复发布。
+也可以在 Cloudflare Dashboard 的 `Workers & Pages` 中创建。项目名需与 `CLOUDFLARE_PAGES_PROJECT` 保持一致；如果 `my_site` 不符合 Cloudflare 项目命名规则，可改用 `my-site` 等名称并同步覆盖该变量。`CLOUDFLARE_PAGES_PROJECT` 应填写 Cloudflare Pages 项目名本身，而不是绑定的自定义域名。不要为同一个 Pages 项目连接 Git 自动部署，否则会与 GitHub Actions 重复发布。
 
-### 3. 配置 GitHub Variables 和 Secrets
+### 3. 配置 GitHub Environment（prod）的 Variables 和 Secrets
 
-进入仓库的 `Settings → Secrets and variables → Actions`，配置 Repository Variables 与 Repository Secrets。GitHub Actions 不会读取本地的 `.env` 文件。
+进入仓库的 `Settings → Environments → prod`，配置 Environment Variables 与 Environment Secrets。工作流 `.github/workflows/deploy-cloudflare-pages.yml` 的 `deploy` 任务通过 `environment: prod` 指定该环境，因此 CI 优先读取 `prod` 环境中的变量和 Secrets；如果 `prod` 环境未配置，则会回退到仓库级 `Settings → Secrets and variables → Actions` 配置。GitHub Actions 不会读取本地的 `.env` 文件。
 
-#### Repository Variables
+#### Environment Secrets（prod）
+
+| 名称                       | 默认值 | 必填 | 说明                                                                 |
+| -------------------------- | ------ | ---- | -------------------------------------------------------------------- |
+| `SEALED_PAGES_KEYRING_B64` | 无     | 是   | `keys.json` 的完整单行 base64，可通过 `mise keygen -- --base64` 获取 |
+| `CLOUDFLARE_API_TOKEN`     | 无     | 是   | 目标 Cloudflare 账户的 API Token                                     |
+| `CLOUDFLARE_ACCOUNT_ID`    | 无     | 是   | 目标 Cloudflare 账户 ID                                              |
+| `SOURCE_REPO_TOKEN`        | 无     | 否   | 仅私有源码仓库需要，需具备读取权限；未设置时使用默认 `GITHUB_TOKEN`  |
+
+#### Environment Variables（prod）
 
 | 变量名                     | 默认值                   | 必填 | 说明                                                                  |
 | -------------------------- | ------------------------ | ---- | --------------------------------------------------------------------- |
@@ -39,17 +48,6 @@ wrangler pages project create "my_site" --production-branch main
 | `NEXT_PUBLIC_NOINDEX`      | `false`                  | 否   | 设为 `true` 时禁止搜索引擎收录站点                                    |
 | `NEXT_TELEMETRY_DISABLED`  | `1`                      | 否   | `1` 关闭 Next.js 遥测，`0` 开启                                       |
 | `CF_SEND_TELEMETRY`        | `false`                  | 否   | `false` 关闭 Cloudflare CLI 遥测，`true` 开启；仅 GitHub Actions 使用 |
-
-#### Repository Secrets
-
-| 名称                       | 默认值 | 必填 | 说明                                                                 |
-| -------------------------- | ------ | ---- | -------------------------------------------------------------------- |
-| `SEALED_PAGES_KEYRING_B64` | 无     | 是   | `keys.json` 的完整单行 base64，可通过 `mise keygen -- --base64` 获取 |
-| `CLOUDFLARE_API_TOKEN`     | 无     | 是   | 目标 Cloudflare 账户的 API Token                                     |
-| `CLOUDFLARE_ACCOUNT_ID`    | 无     | 是   | 目标 Cloudflare 账户 ID                                              |
-| `SOURCE_REPO_TOKEN`        | 无     | 否   | 仅私有源码仓库需要，需具备读取权限；未设置时使用默认 `GITHUB_TOKEN`  |
-
-`CLOUDFLARE_PAGES_PROJECT` 未设置时默认使用 `my_site`。站点公开地址读取自 `.config/config.yaml` 的 `site.url`。`CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID` 必须配置，`SEALED_PAGES_KEYRING_B64` 为空时构建会在 `Restore keyring` 步骤停止。
 
 #### Cloudflare API Token 权限
 
@@ -121,24 +119,3 @@ mise preview -- --skip-install
 # 查看命令参数
 mise preview -- --help
 ```
-
-### 行为说明
-
-- 首次运行会把站点源码克隆到 `.src`；目录已存在时直接复用，不会自动 `git pull`。更新源码请运行 `git -C .src pull`，或删除 `.src` 后重新运行以重置整个预览环境。
-- Mutagen 通过 5 个 `one-way-replica` 会话同步真实文件（不使用软链接）：`docs/`、`blog/`、`assets/` 分别同步到 `.src/content/` 下的同名目录；`.config/` 同步到 `.src/content/` 并忽略 `docs/`、`blog/`、`assets/`；`.config/i18n.ts` 单独同步到 `.src/lib/i18n.ts`。
-- 内容修改应回到模板仓库的 `docs/`、`blog/`、`assets/` 和 `.config/` 中进行。dev 模式持续监听并实时同步，退出、`Ctrl+C` 或 `SIGTERM` 时自动终止会话；build 模式在首次同步完成后终止会话。
-- 构建产物输出到 `.src/out`。构建会复用 `.src/.sealed/keys.json`，不存在时复制模板根目录由 `mise keygen` 生成的 `keys.json`；两者都不存在时构建会停止并提示先生成。需要切换 keyring 时，请先更新或删除 `.src/.sealed/keys.json`。
-- `.src` 已加入 `.gitignore`，其中包含源码检出、依赖和生成的 `.sealed/`、`.next/`、`out/`；删除 `.src` 会重置整个预览环境。
-
-### 自定义源码仓库
-
-复制 `.env.example` 为 `.env` 后，可配置本地预览使用的源码仓库：
-
-| 变量                      | 默认值                   | 说明                                                                                      |
-| ------------------------- | ------------------------ | ----------------------------------------------------------------------------------------- |
-| `SOURCE_REPOSITORY`       | `SJFCS/cloudnative.love` | 站点源码仓库，支持 `owner/repository`、URL 或本地路径                                     |
-| `SOURCE_REF`              | 仓库默认分支             | 分支、标签或提交，仅在首次克隆时生效                                                      |
-| `PREVIEW_DIR`             | `.src`                   | 预览目录；相对模板仓库根目录解析，仓库内仅允许 `.src`，其他目录可使用仓库外的绝对路径     |
-| `NEXT_PUBLIC_NOINDEX`     | `false`                  | 设为 `true` 时禁止搜索引擎收录                                                            |
-| `NEXT_TELEMETRY_DISABLED` | 未设置                   | 设为 `1` 可关闭 Next.js 遥测；dev 模式不会自动设置，构建脚本默认使用 `1`                  |
-| `CHROME_PATH`             | 自动探测                 | 可选；覆盖导出加密 PDF 使用的 Chrome/Chromium 路径。未设置时自动探测常见安装路径和 `PATH` |
