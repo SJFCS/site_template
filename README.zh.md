@@ -37,12 +37,11 @@ mise keygen -- --base64
 
 然后进入 GitHub 仓库的 `Settings → Environments`，新建 `prod` 环境，并添加以下 Environment Secrets：
 
-| 名称                       | 类型           | 必填 | 填写内容                                                            |
-| -------------------------- | -------------- | ---- | ------------------------------------------------------------------- |
-| `SEALED_PAGES_KEYRING_B64` | 密钥（Secret） | 是   | 运行 `mise keygen -- --base64` 后输出的整行 base64                  |
-| `CLOUDFLARE_API_TOKEN`     | 密钥（Secret） | 是   | Cloudflare API Token，至少包含 `Pages → Edit` 权限                  |
-| `CLOUDFLARE_ACCOUNT_ID`    | 密钥（Secret） | 是   | Cloudflare 账户 ID                                                  |
-| `SOURCE_REPO_TOKEN`        | 密钥（Secret） | 否   | 仅私有源码仓库需要，需具备读取权限；未设置时使用默认 `GITHUB_TOKEN` |
+| 名称                       | 类型           | 必填 | 填写内容                                           |
+| -------------------------- | -------------- | ---- | -------------------------------------------------- |
+| `SEALED_PAGES_KEYRING_B64` | 密钥（Secret） | 是   | 运行 `mise keygen -- --base64` 后输出的整行 base64 |
+| `CLOUDFLARE_API_TOKEN`     | 密钥（Secret） | 是   | Cloudflare API Token，至少包含 `Pages → Edit` 权限 |
+| `CLOUDFLARE_ACCOUNT_ID`    | 密钥（Secret） | 是   | Cloudflare 账户 ID                                 |
 
 ### 4. 推送到 main
 
@@ -91,6 +90,7 @@ mise preview -- build
 | `NEXT_PUBLIC_NOINDEX`      | 变量（Variable） | `false`                               | 设为 `true` 时禁止搜索引擎收录站点                                    |
 | `NEXT_TELEMETRY_DISABLED`  | 变量（Variable） | `1`                                   | `1` 关闭 Next.js 遥测，`0` 开启                                       |
 | `CF_SEND_TELEMETRY`        | 变量（Variable） | `false`                               | `false` 关闭 Cloudflare CLI 遥测，`true` 开启；仅 GitHub Actions 使用 |
+| `SOURCE_REPO_TOKEN`        | 密钥（Secret）   | 否                                    | 仅私有源码仓库需要，需具备读取权限；未设置时使用默认 `GITHUB_TOKEN`   |
 
 ### Cloudflare API Token 权限
 

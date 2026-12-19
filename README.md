@@ -37,12 +37,11 @@ Copy the complete single-line base64 output and back up `keys.json` generated in
 
 Then open `Settings → Environments` in your GitHub repository, create the `prod` environment, and add the following Environment Secrets:
 
-| Name                       | Type   | Required | Value                                                                                                       |
-| -------------------------- | ------ | -------- | ----------------------------------------------------------------------------------------------------------- |
-| `SEALED_PAGES_KEYRING_B64` | Secret | Yes      | The complete single-line base64 output from `mise keygen -- --base64`                                       |
-| `CLOUDFLARE_API_TOKEN`     | Secret | Yes      | Cloudflare API Token with at least `Pages → Edit` permission                                                |
-| `CLOUDFLARE_ACCOUNT_ID`    | Secret | Yes      | Cloudflare account ID                                                                                       |
-| `SOURCE_REPO_TOKEN`        | Secret | No       | Required only for private source repositories, with read access; uses the default `GITHUB_TOKEN` when unset |
+| Name                       | Type   | Required | Value                                                                 |
+| -------------------------- | ------ | -------- | --------------------------------------------------------------------- |
+| `SEALED_PAGES_KEYRING_B64` | Secret | Yes      | The complete single-line base64 output from `mise keygen -- --base64` |
+| `CLOUDFLARE_API_TOKEN`     | Secret | Yes      | Cloudflare API Token with at least `Pages → Edit` permission          |
+| `CLOUDFLARE_ACCOUNT_ID`    | Secret | Yes      | Cloudflare account ID                                                 |
 
 ### 4. Push to main
 
@@ -80,17 +79,18 @@ Run `mise preview -- --help` to see all options. If dependencies are already ins
 
 All entries below are optional variables. Add them under Environment Variables in the `prod` environment, not under Secrets. If the `prod` environment is not configured, you can add them at the repository level under `Settings → Secrets and variables → Actions`. GitHub Actions does not read the local `.env` file.
 
-| Name                       | Type     | Default                             | Description                                                                               |
-| -------------------------- | -------- | ----------------------------------- | ----------------------------------------------------------------------------------------- |
-| `CLOUDFLARE_PAGES_PROJECT` | Variable | `my_site`                           | Cloudflare Pages project name, not an attached custom domain                              |
-| `SOURCE_REPOSITORY`        | Variable | `SJFCS/cloudnative.love`            | Site source repository in `owner/repository` format                                       |
-| `SOURCE_REF`               | Variable | `main`                              | Branch, tag, or commit of the site source repository                                      |
-| `CLOUDFLARE_PAGES_BRANCH`  | Variable | `main`                              | Wrangler deployment branch; should match the production branch of the Pages project       |
-| `CLOUDFLARE_ZONE`          | Variable | Empty                               | Zone ID or domain used for cache purging; skip cache purging when empty                   |
-| `NEXT_PUBLIC_SITE_URL`     | Variable | `site.url` in `.config/config.yaml` | Overrides the public site URL; must be a full `http(s)` URL                               |
-| `NEXT_PUBLIC_NOINDEX`      | Variable | `false`                             | Set to `true` to prevent search engines from indexing the site                            |
-| `NEXT_TELEMETRY_DISABLED`  | Variable | `1`                                 | `1` disables Next.js telemetry; `0` enables it                                            |
-| `CF_SEND_TELEMETRY`        | Variable | `false`                             | `false` disables Cloudflare CLI telemetry; `true` enables it. Used only by GitHub Actions |
+| Name                       | Type     | Default                             | Description                                                                                                 |
+| -------------------------- | -------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_PAGES_PROJECT` | Variable | `my_site`                           | Cloudflare Pages project name, not an attached custom domain                                                |
+| `SOURCE_REPOSITORY`        | Variable | `SJFCS/cloudnative.love`            | Site source repository in `owner/repository` format                                                         |
+| `SOURCE_REF`               | Variable | `main`                              | Branch, tag, or commit of the site source repository                                                        |
+| `CLOUDFLARE_PAGES_BRANCH`  | Variable | `main`                              | Wrangler deployment branch; should match the production branch of the Pages project                         |
+| `CLOUDFLARE_ZONE`          | Variable | Empty                               | Zone ID or domain used for cache purging; skip cache purging when empty                                     |
+| `NEXT_PUBLIC_SITE_URL`     | Variable | `site.url` in `.config/config.yaml` | Overrides the public site URL; must be a full `http(s)` URL                                                 |
+| `NEXT_PUBLIC_NOINDEX`      | Variable | `false`                             | Set to `true` to prevent search engines from indexing the site                                              |
+| `NEXT_TELEMETRY_DISABLED`  | Variable | `1`                                 | `1` disables Next.js telemetry; `0` enables it                                                              |
+| `CF_SEND_TELEMETRY`        | Variable | `false`                             | `false` disables Cloudflare CLI telemetry; `true` enables it. Used only by GitHub Actions                   |
+| `SOURCE_REPO_TOKEN`        | Secret   | No                                  | Required only for private source repositories, with read access; uses the default `GITHUB_TOKEN` when unset |
 
 ### Cloudflare API Token Permissions
 
