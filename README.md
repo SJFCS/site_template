@@ -2,11 +2,15 @@
 
 English | [简体中文](./README.zh.md)
 
-Site content and deployment template repository: `assets/`, `blog/`, and `docs/` hold content, `.config/` holds site configuration, and `.github/` holds the deployment pipeline. During deployment, GitHub Actions checks out the site source repository, replaces its `content/` and `lib/i18n.ts` with this repository's content and configuration, then runs the static build, generates encrypted PDFs, and deploys to Cloudflare Pages.
+Site content and deployment template: edit your content, push to `main`, and GitHub Actions builds and deploys the site to Cloudflare Pages automatically.
 
 ## Quick Start
 
-### 1. Initialize the Project
+Complete these four steps once; every push after that deploys automatically.
+
+Before you begin, make sure `mise`, `pnpm`, and `wrangler` are installed locally.
+
+### 1. Install Tools
 
 ```bash
 mise run setup
@@ -14,79 +18,114 @@ mise run setup
 
 ### 2. Create a Cloudflare Pages Project
 
-The default project name is `my_site`, and it can be overridden with the `CLOUDFLARE_PAGES_PROJECT` variable. Sign in to the target Cloudflare account and create a Direct Upload project:
-
 ```bash
 wrangler login
 wrangler pages project create "my_site" --production-branch main
 ```
 
-You can also create the project under `Workers & Pages` in the Cloudflare Dashboard. The project name must match `CLOUDFLARE_PAGES_PROJECT`; if `my_site` does not satisfy Cloudflare's project naming rules, use a valid name such as `my-site` and override the variable accordingly. `CLOUDFLARE_PAGES_PROJECT` must be the Cloudflare Pages project name itself, not a custom domain attached to it. Do not connect Git auto-deploy to the same Pages project, otherwise it will publish alongside GitHub Actions.
+The default project name is `my_site`. If you use another name (for example, `my-site`), set `CLOUDFLARE_PAGES_PROJECT` to the same name; see [Optional Configuration](#optional-configuration). Do not connect this Pages project to Git auto-deploy in Cloudflare, or it will deploy in addition to GitHub Actions.
 
-### 3. Configure GitHub Environment (`prod`) Variables and Secrets
+### 3. Configure GitHub Secrets
 
-Open `Settings → Environments → prod` in the repository and configure Environment Variables and Environment Secrets. The `deploy` job in `.github/workflows/deploy-cloudflare-pages.yml` specifies this environment with `environment: prod`, so CI reads variables and secrets from `prod` first and falls back to repository-level settings under `Settings → Secrets and variables → Actions` when they are not defined there. GitHub Actions does not read the local `.env` file.
+First, generate a keyring locally:
 
-#### Environment Secrets (`prod`)
+```bash
+mise keygen -- --base64
+```
 
-| Name                       | Default | Required | Description                                                                                              |
-| -------------------------- | ------- | -------- | -------------------------------------------------------------------------------------------------------- |
-| `SEALED_PAGES_KEYRING_B64` | None    | Yes      | Complete single-line base64 representation of `keys.json`; obtain it with `mise keygen -- --base64`.     |
-| `CLOUDFLARE_API_TOKEN`     | None    | Yes      | API Token for the target Cloudflare account.                                                             |
-| `CLOUDFLARE_ACCOUNT_ID`    | None    | Yes      | Target Cloudflare account ID.                                                                            |
-| `SOURCE_REPO_TOKEN`        | None    | No       | Required only for private site source repositories, with read access; `GITHUB_TOKEN` is used when unset. |
+Copy the complete single-line base64 output and back up `keys.json` generated in the repository root.
 
-#### Environment Variables (`prod`)
+Then open `Settings → Environments` in your GitHub repository, create the `prod` environment, and add the following Environment Secrets:
 
-| Name                       | Default                  | Required | Description                                                                                |
-| -------------------------- | ------------------------ | -------- | ------------------------------------------------------------------------------------------ |
-| `CLOUDFLARE_PAGES_PROJECT` | `my_site`                | No       | Cloudflare Pages Direct Upload project name.                                               |
-| `SOURCE_REPOSITORY`        | `SJFCS/cloudnative.love` | No       | Site source repository in `owner/repository` format.                                       |
-| `SOURCE_REF`               | `main`                   | No       | Branch, tag, or commit of the site source repository.                                      |
-| `CLOUDFLARE_PAGES_BRANCH`  | `main`                   | No       | Wrangler deployment branch; should match the Pages project's production branch.            |
-| `CLOUDFLARE_ZONE`          | Empty                    | No       | Zone ID or domain used for cache purging; skip cache purging when empty.                   |
-| `NEXT_PUBLIC_NOINDEX`      | `false`                  | No       | Set to `true` to disallow search engine indexing.                                          |
-| `NEXT_TELEMETRY_DISABLED`  | `1`                      | No       | `1` disables Next.js telemetry; `0` enables it.                                            |
-| `CF_SEND_TELEMETRY`        | `false`                  | No       | `false` disables Cloudflare CLI telemetry; `true` enables it. Used only by GitHub Actions. |
+| Name                       | Type   | Required | Value                                                                                                       |
+| -------------------------- | ------ | -------- | ----------------------------------------------------------------------------------------------------------- |
+| `SEALED_PAGES_KEYRING_B64` | Secret | Yes      | The complete single-line base64 output from `mise keygen -- --base64`                                       |
+| `CLOUDFLARE_API_TOKEN`     | Secret | Yes      | Cloudflare API Token with at least `Pages → Edit` permission                                                |
+| `CLOUDFLARE_ACCOUNT_ID`    | Secret | Yes      | Cloudflare account ID                                                                                       |
+| `SOURCE_REPO_TOKEN`        | Secret | No       | Required only for private source repositories, with read access; uses the default `GITHUB_TOKEN` when unset |
 
-#### Cloudflare API Token Permissions
+### 4. Push to main
+
+Edit any document, then push:
+
+```bash
+git add .
+git commit -m "first deploy"
+git push
+```
+
+After pushing, open the `Actions` tab in your GitHub repository. Once `Deploy to Cloudflare Pages` succeeds, the deployment is complete. You can also trigger it manually from the Actions page.
+
+## Daily Use
+
+Local preview:
+
+```bash
+cp .env.example .env
+mise preview
+```
+
+Local full build:
+
+```bash
+mise keygen
+mise preview -- build
+```
+
+Run `mise preview -- --help` to see all options. If dependencies are already installed, add `--skip-install` to skip installation.
+
+## Optional Configuration
+
+### GitHub Environment Variables (`prod`)
+
+All entries below are optional variables. Add them under Environment Variables in the `prod` environment, not under Secrets. If the `prod` environment is not configured, you can add them at the repository level under `Settings → Secrets and variables → Actions`. GitHub Actions does not read the local `.env` file.
+
+| Name                       | Type     | Default                             | Description                                                                               |
+| -------------------------- | -------- | ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_PAGES_PROJECT` | Variable | `my_site`                           | Cloudflare Pages project name, not an attached custom domain                              |
+| `SOURCE_REPOSITORY`        | Variable | `SJFCS/cloudnative.love`            | Site source repository in `owner/repository` format                                       |
+| `SOURCE_REF`               | Variable | `main`                              | Branch, tag, or commit of the site source repository                                      |
+| `CLOUDFLARE_PAGES_BRANCH`  | Variable | `main`                              | Wrangler deployment branch; should match the production branch of the Pages project       |
+| `CLOUDFLARE_ZONE`          | Variable | Empty                               | Zone ID or domain used for cache purging; skip cache purging when empty                   |
+| `NEXT_PUBLIC_SITE_URL`     | Variable | `site.url` in `.config/config.yaml` | Overrides the public site URL; must be a full `http(s)` URL                               |
+| `NEXT_PUBLIC_NOINDEX`      | Variable | `false`                             | Set to `true` to prevent search engines from indexing the site                            |
+| `NEXT_TELEMETRY_DISABLED`  | Variable | `1`                                 | `1` disables Next.js telemetry; `0` enables it                                            |
+| `CF_SEND_TELEMETRY`        | Variable | `false`                             | `false` disables Cloudflare CLI telemetry; `true` enables it. Used only by GitHub Actions |
+
+### Cloudflare API Token Permissions
 
 Create the API Token with least privilege and scope it to the target account and relevant Zone:
 
-| Permission                   | When it is needed                                              |
-| ---------------------------- | -------------------------------------------------------------- |
-| `Pages → Edit`               | Deploying Pages (required).                                    |
-| `Zone → Cache Purge → Purge` | Purging the CDN cache when `CLOUDFLARE_ZONE` is configured.    |
-| `Zone → Zone → Read`         | When `CLOUDFLARE_ZONE` is a domain name rather than a Zone ID. |
+| Permission                   | When it is needed                                             |
+| ---------------------------- | ------------------------------------------------------------- |
+| `Pages → Edit`               | Deploying Pages (required)                                    |
+| `Zone → Cache Purge → Purge` | Purging the CDN cache when `CLOUDFLARE_ZONE` is configured    |
+| `Zone → Zone → Read`         | When `CLOUDFLARE_ZONE` is a domain name rather than a Zone ID |
 
-### 4. Commit and Trigger Deployment
+### Keyring Management
 
-Pushing to the `main` branch runs `Deploy to Cloudflare Pages` automatically; you can also trigger it manually from the Actions page.
+The keyring encrypts content and PDFs and must remain consistent across builds. `mise keygen` scans the `encrypted.id` declarations in `docs/`, `blog/`, and `.config/certificates.yaml`, generates a 32-byte random key for each missing entry, and writes the keys to `keys.json` in the repository root.
 
-## Keyring Management
-
-The keyring encrypts content and PDFs and must stay consistent across builds. `mise keygen` scans the `encrypted.id` declarations in `docs/`, `blog/`, and `.config/certificates.yaml`, generates a 32-byte random key for each missing entry, and writes them to `keys.json` in the repository root.
-
-### Generate the Keyring
+#### Generate the Keyring
 
 ```bash
 mise keygen # generate keys.json
 mise keygen -- --base64 # print the complete keyring as single-line base64
 ```
 
-Configure the complete single-line base64 output as the GitHub Secret `SEALED_PAGES_KEYRING_B64` and back it up. Access to encrypted content depends on this keyring; replacing it invalidates existing `#key=` share links for newly built content.
+Configure the complete single-line base64 output as the GitHub Secret `SEALED_PAGES_KEYRING_B64` and back it up. Access to encrypted content depends on this keyring; if it is replaced, existing `#key=` share links cannot decrypt newly built content.
 
-### Inspect the Keyring
+#### Inspect the Keyring
 
 ```bash
 mise keygen -- --list # inspect keys and encrypted routes in the default keys.json
-mise keygen -- --list --import path/to/keys.json # inspect with an additional keyring
-mise keygen -- --list --import-base64 "<base64>" # inspect with an additional base64 keyring
+mise keygen -- --list --import path/to/keys.json # merge and inspect the specified keyring
+mise keygen -- --list --import-base64 "<base64>" # merge and inspect a base64 keyring
 ```
 
-### Update the Keyring
+#### Update the Keyring
 
-After adding encrypted content, import the existing keyring first and then generate missing keys:
+After adding encrypted content, import the existing keyring before generating missing keys:
 
 ```bash
 # When keys.json exists locally, add missing keys in place
@@ -99,23 +138,4 @@ mise keygen -- --base64 --import-base64 "<base64>"
 mise keygen -- --base64 --import path/to/keys.json
 ```
 
-Without `--base64`, the merged result is written back to `keys.json` in the repository root (use `--out <file>` for another path). Back up both `keys.json` and the complete base64 stored in the secret. Always import the existing keyring with `--import` or `--import-base64` before adding new encrypted content to avoid losing existing keys.
-
-## Local Preview and Build
-
-Run `mise run setup` to install the required tools.
-
-```bash
-# Start a development preview: clone .src on first run, sync content via Mutagen, and run pnpm dev
-mise preview
-
-# Run a complete local build: sync, then run pnpm build and pnpm verify:static
-mise keygen
-mise preview -- build
-
-# Skip pnpm install --frozen-lockfile when dependencies are already installed
-mise preview -- --skip-install
-
-# Show command options
-mise preview -- --help
-```
+Without `--base64`, the merged result is written to `keys.json` in the repository root (use `--out <file>` to specify another path). Back up both `keys.json` and the complete base64 value stored in the Secret. When updating, always import the existing keyring first with `--import` or `--import-base64` to avoid losing historical keys.
