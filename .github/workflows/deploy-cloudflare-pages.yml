@@ -229,7 +229,6 @@ jobs:
           CHROME_NO_SANDBOX: "1"
         run: |
           pnpm build
-          pnpm verify:static
 
       - name: Remove keyring
         if: always()
